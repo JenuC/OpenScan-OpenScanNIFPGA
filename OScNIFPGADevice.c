@@ -251,6 +251,10 @@ static OScDev_Error NIFPGAArm(OScDev_Device *device, OScDev_Acquisition *acq)
 
 		GetData(device)->settingsChanged = false;
 		GetData(device)->reloadWaveformRequired = false;
+
+		GetData(device)->lastAcquisitionPixelRateHz = pixelRateHz;
+		GetData(device)->lastAcquisitionResolution = resolution;
+		GetData(device)->lastAcquisitionZoomFactor = zoomFactor;
 	}
 
 	EnterCriticalSection(&(GetData(device)->acquisition.mutex));

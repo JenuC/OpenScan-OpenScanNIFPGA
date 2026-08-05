@@ -362,12 +362,14 @@ static OScDev_Error WriteWaveforms(OScDev_Device *device, OScDev_Acquisition *ac
 
 	free(xScaled);
 	free(yScaled);
+	free(xy);
 
 	return OScDev_OK;
 
 error:
 	free(xScaled);
 	free(yScaled);
+	free(xy);
 	return stat;
 }
 
