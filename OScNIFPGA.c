@@ -852,6 +852,16 @@ static OScDev_Error ReadImage(OScDev_Device *device, OScDev_Acquisition *acq, bo
 		}
 
 		Sleep(10);
+
+		{
+			char fifoMsg[OScDev_MAX_STR_LEN + 1];
+			snprintf(fifoMsg, OScDev_MAX_STR_LEN,
+				"FIFO drift check: nPixels=%zu read=%zu/%zu/%zu/%zu leftover=%zu/%zu/%zu/%zu",
+				nPixels, readSoFar, readSoFar2, readSoFar3, readSoFar4,
+				remaining, remaining2, remaining3, remaining4);
+			OScDev_Log_Debug(device, fifoMsg);
+		}
+
 		if (remaining > 0)
 		{
 			return OScDev_Error_Data_Left_In_Fifo_After_Reading_Image;
