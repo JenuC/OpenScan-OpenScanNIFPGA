@@ -312,6 +312,7 @@ static OScDev_Error WriteWaveforms(OScDev_Device *device, OScDev_Acquisition *ac
 	uint32_t elementsPerRow = resolution + Y_RETRACE_LEN;
 	uint16_t *xScaled = (uint16_t *)malloc(sizeof(uint16_t) * elementsPerLine);
 	uint16_t *yScaled = (uint16_t *)malloc(sizeof(uint16_t) * elementsPerRow);
+	uint32_t *xy = NULL;
 
 	OScDev_Error err;
 	if (OScDev_CHECK(err, GenerateScaledWaveforms(resolution, 0.25 * zoom, 
@@ -339,7 +340,7 @@ static OScDev_Error WriteWaveforms(OScDev_Device *device, OScDev_Acquisition *ac
 		NiFpga_OpenScanFPGAHost_HostToTargetFifoU32_HosttotargetFIFO,
 		0, 0, 10000, &fifoSize);
 
-	uint32_t *xy = (uint32_t *)malloc(sizeof(uint32_t) * elementsPerLine);
+	xy = (uint32_t *)malloc(sizeof(uint32_t) * elementsPerLine);
 	for (unsigned j = 0; j < elementsPerRow; ++j)
 	{
 		for (unsigned i = 0; i < elementsPerLine; ++i)
