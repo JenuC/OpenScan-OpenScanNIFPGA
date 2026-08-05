@@ -999,6 +999,12 @@ static DWORD WINAPI AcquisitionLoop(void *param)
 	OScDev_Log_Debug(device, msg);
 	
 	OScDev_Log_Debug(device, "Starting acquisition loop...");
+
+	// Give the galvo time to settle at its start position (set via
+	// MoveGalvosTo during Arm's waveform reload) before the FPGA begins
+	// actively scanning/reading.
+	Sleep(50);
+
 	if (OScDev_CHECK(err, StartScan(device)))
 		return err;
 
