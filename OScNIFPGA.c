@@ -599,7 +599,7 @@ static OScDev_Error StartScan(OScDev_Device *device)
 static OScDev_Error StopScan(OScDev_Device *device)
 {
 	NiFpga_Session session = GetData(device)->niFpgaSession;
-	
+
 	OScDev_Log_Debug(device, "Stopping Scanning...");
 	NiFpga_Status stat = NiFpga_WriteBool(session,
 		NiFpga_OpenScanFPGAHost_ControlBool_ReadytoScan, false);
@@ -608,6 +608,70 @@ static OScDev_Error StopScan(OScDev_Device *device)
 	OScDev_Error err;
 	if (OScDev_CHECK(err, WaitTillIdle(device)))
 		return err;
+
+	return OScDev_OK;
+}
+
+
+// Starts all 4 target-to-host image FIFOs once for the whole acquisition
+// sequence. Must be paired with StopImageFifos() after the last frame has
+// been read. Previously these were started/stopped inside ReadImage() on
+// every single frame, which tore down the DMA channel mid-stream while the
+// FPGA scanner kept running continuously in the background (StartScan is
+// only called once per sequence) -- causing the host's next read to pick up
+// wherever the target's write pointer happened to be instead of at a true
+// frame boundary.
+static OScDev_Error StartImageFifos(OScDev_Device *device)
+{
+	NiFpga_Session session = GetData(device)->niFpgaSession;
+
+	NiFpga_Status stat = NiFpga_StartFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettohostFIFO1);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	stat = NiFpga_StartFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO2);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	stat = NiFpga_StartFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO3);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	stat = NiFpga_StartFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO4);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	return OScDev_OK;
+}
+
+
+static OScDev_Error StopImageFifos(OScDev_Device *device)
+{
+	NiFpga_Session session = GetData(device)->niFpgaSession;
+
+	NiFpga_Status stat = NiFpga_StopFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettohostFIFO1);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	stat = NiFpga_StopFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO2);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	stat = NiFpga_StopFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO3);
+	if (NiFpga_IsError(stat))
+		return stat;
+
+	stat = NiFpga_StopFifo(session,
+		NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO4);
+	if (NiFpga_IsError(stat))
+		return stat;
 
 	return OScDev_OK;
 }
@@ -626,27 +690,12 @@ static OScDev_Error ReadImage(OScDev_Device *device, OScDev_Acquisition *acq, bo
 	{
 		OScDev_Log_Debug(device, "Reading image...");
 		NiFpga_Session session = GetData(device)->niFpgaSession;
+		NiFpga_Status stat;
 
-		NiFpga_Status stat = NiFpga_StartFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettohostFIFO1);
-		if (NiFpga_IsError(stat))
-			return stat;
-
-		stat = NiFpga_StartFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO2);
-		if (NiFpga_IsError(stat))
-			return stat;
-
-		stat = NiFpga_StartFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO3);
-		if (NiFpga_IsError(stat))
-			return stat;
-
-		stat = NiFpga_StartFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO4);
-		if (NiFpga_IsError(stat))
-			return stat;
-
+		// FIFOs are started/stopped once for the whole acquisition sequence
+		// (see StartImageFifos/StopImageFifos, called around StartScan/StopScan)
+		// rather than per frame, so the continuously-running scan never has its
+		// DMA channel torn down mid-stream between frames.
 
 		size_t readSoFar = 0;
 		int32_t prevPercentRead = -1;
@@ -855,26 +904,6 @@ static OScDev_Error ReadImage(OScDev_Device *device, OScDev_Acquisition *acq, bo
 		{
 			return OScDev_Error_Data_Left_In_Fifo_After_Reading_Image;
 		}
-
-		stat = NiFpga_StopFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettohostFIFO1);
-		if (NiFpga_IsError(stat))
-			return stat;
-
-		stat = NiFpga_StopFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO2);
-		if (NiFpga_IsError(stat))
-			return stat;
-
-		stat = NiFpga_StopFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO3);
-		if (NiFpga_IsError(stat))
-			return stat;
-
-		stat = NiFpga_StopFifo(session,
-			NiFpga_OpenScanFPGAHost_TargetToHostFifoU32_TargettoHostFIFO4);
-		if (NiFpga_IsError(stat))
-			return stat;
 	}
 
 	if (!discard)
@@ -1004,6 +1033,8 @@ static DWORD WINAPI AcquisitionLoop(void *param)
 	OScDev_Log_Debug(device, "Starting acquisition loop...");
 	if (OScDev_CHECK(err, StartScan(device)))
 		return err;
+	if (OScDev_CHECK(err, StartImageFifos(device)))
+		return err;
 
 	thisFrame = 1;
 
@@ -1023,6 +1054,8 @@ static DWORD WINAPI AcquisitionLoop(void *param)
 			OScDev_Log_Debug(device, "User interruption...");
 			if (OScDev_CHECK(err, StopScan(device)))
 				return err;
+			if (OScDev_CHECK(err, StopImageFifos(device)))
+				return err;
 			GetData(device)->settingsChanged = true;
 			GetData(device)->reloadWaveformRequired = true;
 			break;
@@ -1037,11 +1070,13 @@ static DWORD WINAPI AcquisitionLoop(void *param)
 			snprintf(msg, OScDev_MAX_STR_LEN,
 				"Error during sequence acquisition: %d", (int)err);
 			OScDev_Log_Error(device, msg);
+			StopImageFifos(device);
 			FinishAcquisition(device);
 			return 0;
 		}
 	}
 
+	StopImageFifos(device);
 	FinishAcquisition(device);
 	return 0;
 }
